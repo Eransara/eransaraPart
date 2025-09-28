@@ -100,19 +100,9 @@ const FarmerSignup = () => {
       console.log('🚀 Attempting farmer registration with data:', farmerData);
       const response = await api.post('/users/register', farmerData);
       console.log('✅ Registration successful:', response);
-      
-      if (response.token) {
-        // Store authentication token
-        localStorage.setItem('token', response.token);
-        localStorage.setItem('farmerUser', JSON.stringify(response.user));
-        // Clear any existing customer user data
-        localStorage.removeItem('customerUser');
-        // Trigger header update
-        window.dispatchEvent(new Event('user:updated'));
-        
-        // Redirect to farmer dashboard
-        navigate('/farmer/dashboard');
-      }
+      // Redirect to verification-sent page
+      const email = encodeURIComponent(formData.email);
+      navigate(`/verify-email?email=${email}&type=farmer`);
     } catch (error) {
       console.error('❌ Farmer registration error:', error);
       console.error('❌ Error details:', {

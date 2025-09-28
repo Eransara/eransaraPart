@@ -83,21 +83,18 @@ const Signup = () => {
         email: formData.email,
         phone: formData.phone,
         password: formData.password,
+        address: formData.address,
+        city: formData.city,
+        state: formData.state,
+        zipCode: formData.zipCode,
         userType: 'customer'
       };
 
       const res = await api.register(payload);
 
-      if (res?.token && res?.user) {
-        localStorage.setItem('token', res.token);
-        localStorage.setItem('customerUser', JSON.stringify(res.user));
-        localStorage.removeItem('farmerUser');
-        window.dispatchEvent(new Event('user:updated'));
-        window.location.href = '/';
-      } else {
-        alert('Registration succeeded without token. Please try logging in.');
-        navigate('/login');
-      }
+      // Redirect to verification sent page
+      const email = encodeURIComponent(formData.email);
+      navigate(`/verify-email?email=${email}&type=customer`);
     } catch (err) {
       const msg = err?.message || '';
       if (msg.includes('409')) {

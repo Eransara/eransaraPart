@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import api from '../../services/api';
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const redirectTo = params.get('redirect');
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -52,7 +55,22 @@ const Login = () => {
       setErrors({});
       
       try {
-        // Attempt to login using the API
+        // Check for delivery agent credentials first
+        if (formData.email === 'deliver@gmail.com' && formData.password === '12345678') {
+          // Create delivery agent session
+          localStorage.setItem('token', 'delivery-agent-token');
+          localStorage.setItem('deliveryAgent', JSON.stringify({
+            id: 'delivery-agent-1',
+            email: 'deliver@gmail.com',
+            name: 'Delivery Agent',
+            role: 'delivery-agent'
+          }));
+          // Redirect to delivery dashboard
+          navigate('/delivery');
+          return;
+        }
+
+        // Attempt to login using the API for other users
         const response = await api.login({
           email: formData.email,
           password: formData.password
@@ -67,8 +85,13 @@ const Login = () => {
             localStorage.setItem('customerUser', JSON.stringify(response.user));
             // Clear any existing farmer user data
             localStorage.removeItem('farmerUser');
-            // Redirect to home page
-            window.location.href = '/';
+            window.dispatchEvent(new Event('user:updated'));
+            // Redirect to requested page or home
+            if (redirectTo) {
+              navigate(redirectTo);
+            } else {
+              window.location.href = '/';
+            }
           } else if (response.user.type === 'farmer') {
             // Redirect farmer users to farmer login page
             localStorage.removeItem('token'); // Clear token since this is customer login
@@ -78,14 +101,20 @@ const Login = () => {
             // Unknown user type
             localStorage.setItem('customerUser', JSON.stringify(response.user));
             localStorage.removeItem('farmerUser');
-            window.location.href = '/';
+            if (redirectTo) {
+              navigate(redirectTo);
+            } else {
+              window.location.href = '/';
+            }
           }
         }
       } catch (error) {
         console.error('Login error:', error);
         
-        // Handle different types of errors
-        if (error.message.includes('401') || error.message.includes('400')) {
+        // Map specific backend responses
+        if (error.status === 403) {
+          setErrors({ general: 'Please verify your email before login.' });
+        } else if (error.status === 400 || error.status === 401) {
           setErrors({ general: 'Invalid email or password' });
         } else if (error.message.includes('fetch')) {
           setErrors({ general: 'Unable to connect to server. Please try again later.' });
@@ -193,45 +222,20 @@ const Login = () => {
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="mt-6 flex items-center">
-            <div className="flex-1 border-t border-gray-300"></div>
-            <span className="px-4 text-sm text-gray-500">or</span>
-            <div className="flex-1 border-t border-gray-300"></div>
-          </div>
-
-          {/* Social Login */}
-          <div className="mt-6 space-y-3">
-            <button className="w-full flex items-center justify-center px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-              <img src="https://developers.google.com/identity/images/g-logo.png" alt="Google" className="w-5 h-5 mr-3" />
-              <span className="text-gray-700 font-medium">Continue with Google</span>
-            </button>
-            <button className="w-full flex items-center justify-center px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-              <svg className="w-5 h-5 mr-3 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-              </svg>
-              <span className="text-gray-700 font-medium">Continue with Facebook</span>
-            </button>
-          </div>
-
-          {/* Sign Up Link */}
-          <div className="mt-8 text-center">
+          {/* Footer Links */}
+          <div className="mt-8 text-center space-y-2">
             <p className="text-gray-600">
-              Don't have an account?{' '}
+              New here?{' '}
               <Link to="/signup" className="font-medium hover:underline" style={{color: '#51ac37'}}>
-                Sign up for free
+                Sign up
               </Link>
             </p>
-          </div>
-        </div>
-
-        {/* Demo Credentials */}
-        <div className="mt-6 p-4 bg-blue-50 rounded-lg">
-          <h3 className="text-sm font-medium text-blue-800 mb-2">Demo Credentials</h3>
-          <div className="text-sm text-blue-700">
-            <p><strong>Customer:</strong> customer@demo.com / password123</p>
-            <p><strong>Farmer:</strong> farmer@demo.com / password123</p>
-            <p><strong>Admin:</strong> admin@demo.com / password123</p>
+            <p className="text-gray-600">
+              Are you a farmer?{' '}
+              <Link to="/farmer/login" className="font-medium hover:underline" style={{color: '#51ac37'}}>
+                Farmer login
+              </Link>
+            </p>
           </div>
         </div>
       </div>

@@ -1,17 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import formatCurrency from '../../utils/currency';
 
 const FarmerProducts = () => {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [kycStatus, setKycStatus] = useState('');
 
   useEffect(() => {
-    loadProducts();
+    const boot = async () => {
+      try {
+        const me = await api.getCurrentUser();
+        setKycStatus(me?.user?.kycStatus || '');
+      } catch {}
+      loadProducts();
+    };
+    boot();
   }, []);
 
   const loadProducts = async () => {
@@ -80,8 +89,15 @@ const FarmerProducts = () => {
               placeholder="Search your products..."
               className="flex-1 px-4 py-3 text-gray-700 placeholder-gray-400 focus:outline-none"
             />
-            <Link
-              to="/farmer/products/new"
+            <button
+              onClick={() => {
+                if (kycStatus !== 'approved') {
+                  alert('KYC approval required before adding products.');
+                  navigate('/farmer/kyc');
+                  return;
+                }
+                navigate('/farmer/products/new');
+              }}
               className="flex items-center gap-2 px-6 py-3 text-white font-medium text-sm tracking-wide hover:brightness-110 transition"
               style={{background:'#51ac37'}}
             >
@@ -89,7 +105,7 @@ const FarmerProducts = () => {
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
-            </Link>
+            </button>
           </div>
         </div>
       </div>
@@ -146,13 +162,20 @@ const FarmerProducts = () => {
                 </svg>
               </div>
               <p className="text-gray-600 text-lg mb-6">No products found matching your criteria.</p>
-              <Link
-                to="/farmer/products/new"
+              <button
+                onClick={() => {
+                  if (kycStatus !== 'approved') {
+                    alert('KYC approval required before adding products.');
+                    navigate('/farmer/kyc');
+                    return;
+                  }
+                  navigate('/farmer/products/new');
+                }}
                 className="inline-block px-6 py-3 text-white font-medium rounded-lg hover:opacity-90 transition-opacity"
                 style={{backgroundColor: '#51ac37'}}
               >
                 Add Your First Product
-              </Link>
+              </button>
             </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-10">

@@ -22,6 +22,7 @@ const AddProduct = () => {
   const [imagePreview, setImagePreview] = useState(null);
   const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
+  const [kycStatus, setKycStatus] = useState('');
 
   const categories = [
     'Fruits',
@@ -36,6 +37,21 @@ const AddProduct = () => {
 
   // Load product data when editing
   useEffect(() => {
+    // KYC gating: load current user and block if not approved
+    const checkKyc = async () => {
+      try {
+        const me = await api.getCurrentUser();
+        const status = me?.user?.kycStatus || '';
+        setKycStatus(status);
+        if (status !== 'approved') {
+          setErrors({ submit: 'You cannot add products until your KYC is approved.' });
+        }
+      } catch (e) {
+        // ignore
+      }
+    };
+    checkKyc();
+
     if (isEditing && id) {
       const loadProduct = async () => {
         try {
@@ -141,6 +157,10 @@ const AddProduct = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (kycStatus !== 'approved') {
+      setErrors({ submit: 'KYC not approved. Please complete KYC and wait for approval before adding products.' });
+      return;
+    }
     
     if (!validateForm()) return;
 
@@ -222,6 +242,19 @@ const AddProduct = () => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
+            {kycStatus !== 'approved' && (
+              <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg">
+                You cannot add products until your KYC is approved. Please complete your KYC.
+                <button
+                  type="button"
+                  onClick={() => navigate('/farmer/kyc')}
+                  className="ml-2 underline"
+                  style={{ color: '#51ac37' }}
+                >
+                  Go to KYC
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Product Name */}
               <div>

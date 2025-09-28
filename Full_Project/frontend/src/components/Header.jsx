@@ -20,18 +20,37 @@ const Header = () => {
 
   useEffect(() => {
     const loadUserData = () => {
+      const token = localStorage.getItem('token');
       const storedFarmer = localStorage.getItem('farmerUser');
-      if (storedFarmer) {
-        setFarmerUser(JSON.parse(storedFarmer));
-        setCustomerUser(null); // Clear customer when farmer is present
+      const storedCustomer = localStorage.getItem('customerUser');
+
+      // Prefer explicit type when available
+      let farmer = null;
+      let customer = null;
+      try { farmer = storedFarmer ? JSON.parse(storedFarmer) : null; } catch {}
+      try { customer = storedCustomer ? JSON.parse(storedCustomer) : null; } catch {}
+
+      // If both exist, choose by type or last updated (Fall back to farmer)
+      if (farmer && farmer.type === 'farmer') {
+        setFarmerUser(farmer);
+        setCustomerUser(null);
+      } else if (customer && customer.type === 'customer') {
+        setCustomerUser(customer);
+        setFarmerUser(null);
+      } else if (farmer) {
+        setFarmerUser(farmer);
+        setCustomerUser(null);
+      } else if (customer) {
+        setCustomerUser(customer);
+        setFarmerUser(null);
       } else {
         setFarmerUser(null);
+        setCustomerUser(null);
       }
-      
-      const storedCustomer = localStorage.getItem('customerUser');
-      if (storedCustomer && !storedFarmer) { // Only set customer if no farmer
-        setCustomerUser(JSON.parse(storedCustomer));
-      } else if (!storedFarmer) {
+
+      // If no token, clear any stale state
+      if (!token) {
+        setFarmerUser(null);
         setCustomerUser(null);
       }
     };
@@ -50,7 +69,7 @@ const Header = () => {
     
     // Also listen for custom events when login happens in same tab
     const handleUserUpdate = () => loadUserData();
-    window.addEventListener('user:updated', handleUserUpdate);
+  window.addEventListener('user:updated', handleUserUpdate);
 
     return () => {
       window.removeEventListener('storage', handleStorageChange);
@@ -129,11 +148,12 @@ const Header = () => {
                     Community
                   </Link>
                   
-                  {/* Show Orders link only for logged-in customers */}
+                  {/* Logged-in customer quick links */}
                   {customerUser && (
-                    <Link to="/orders" className="text-white px-3 py-2 text-sm font-medium hover:text-green-400 transition-colors whitespace-nowrap">
-                      Orders
-                    </Link>
+                    <>
+                      <Link to="/orders" className="text-white px-3 py-2 text-sm font-medium hover:text-green-400 transition-colors whitespace-nowrap">My Orders</Link>
+                      <Link to="/profile" className="text-white px-3 py-2 text-sm font-medium hover:text-green-400 transition-colors whitespace-nowrap">My Account</Link>
+                    </>
                   )}
                 </>
               )}
@@ -190,14 +210,14 @@ const Header = () => {
               </div>
             ) : customerUser ? (
               <div className="flex items-center gap-2 md:gap-3">
-                <div className="flex items-center gap-2 rounded-full pl-2 pr-2 md:pr-3 py-1 h-9 bg-white/10 border border-white/10">
+                <Link to="/profile" className="flex items-center gap-2 rounded-full pl-2 pr-2 md:pr-3 py-1 h-9 bg-white/10 border border-white/10">
                   <div className="w-7 h-7 md:w-8 md:h-8 rounded-full flex items-center justify-center text-xs md:text-sm font-semibold text-white" style={{backgroundColor:'#51ac37'}}>
-                    {getInitial(customerUser.name)}
+                    {getInitial(customerUser.firstName || customerUser.name)}
                   </div>
                   <div className="text-white text-xs md:text-sm whitespace-nowrap">
-                    <span className="hidden sm:inline">Welcome, </span>{customerUser.name}
+                    <span className="hidden sm:inline">Welcome! </span>{customerUser.firstName || customerUser.name}
                   </div>
-                </div>
+                </Link>
                 <button
                   onClick={() => {
                     localStorage.removeItem('customerUser');

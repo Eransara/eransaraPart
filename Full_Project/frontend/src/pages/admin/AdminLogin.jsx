@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import api from '../../services/api';
 
 const AdminLogin = () => {
   const navigate = useNavigate();
@@ -9,6 +10,7 @@ const AdminLogin = () => {
   });
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleInputChange = (e) => {
     setFormData({
@@ -37,30 +39,35 @@ const AdminLogin = () => {
       newErrors.password = 'Password is required';
     }
 
-    // Check for admin credentials
-    if (formData.email && formData.password) {
-      if (formData.email !== 'admin@greenharvest.com' || formData.password !== 'admin123') {
-        newErrors.credentials = 'Invalid admin credentials';
-      }
-    }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (validateForm()) {
-      // Set admin session
+    if (!validateForm()) return;
+    setErrors({});
+    setSubmitting(true);
+    try {
+      const res = await api.login({ email: formData.email, password: formData.password });
+      if (!res?.user || res.user.type !== 'admin') {
+        setErrors({ credentials: 'Access denied: not an admin account.' });
+        return;
+      }
+      // Save token and admin session
+      if (res.token) localStorage.setItem('token', res.token);
       localStorage.setItem('adminUser', JSON.stringify({
-        email: formData.email,
-        name: 'Admin User',
-        role: 'admin',
-        loginTime: new Date().toISOString()
+        id: res.user.id,
+        email: res.user.email,
+        name: res.user.firstName || res.user.name || 'Admin',
+        role: 'admin'
       }));
-      
-      // Redirect to admin dashboard
       navigate('/admin/dashboard');
+    } catch (err) {
+      const msg = err?.message || 'Login failed';
+      setErrors({ credentials: msg });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -88,10 +95,10 @@ const AdminLogin = () => {
                 </svg>
               </div>
               <div className="ml-3">
-                <h3 className="text-sm font-medium text-blue-800">Demo Admin Credentials</h3>
+                <h3 className="text-sm font-medium text-blue-800">Admin Login</h3>
                 <div className="mt-2 text-sm text-blue-700">
-                  <p><strong>Email:</strong> admin@greenharvest.com</p>
-                  <p><strong>Password:</strong> admin123</p>
+                  <p>Use the admin email and password configured on the server (ADMIN_EMAIL / ADMIN_PASSWORD).</p>
+                  <p>If not set, the server creates an admin automatically and logs a temporary password in the backend console.</p>
                 </div>
               </div>
             </div>
@@ -169,10 +176,11 @@ const AdminLogin = () => {
 
             <button
               type="submit"
-              className="w-full py-3 text-white font-medium rounded-lg hover:opacity-90 transition-opacity"
+              disabled={submitting}
+              className="w-full py-3 text-white font-medium rounded-lg hover:opacity-90 transition-opacity disabled:opacity-60"
               style={{backgroundColor: '#51ac37'}}
             >
-              Sign In to Admin Panel
+              {submitting ? 'Signing In...' : 'Sign In to Admin Panel'}
             </button>
           </form>
 

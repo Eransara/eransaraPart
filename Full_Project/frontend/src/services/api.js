@@ -98,6 +98,10 @@ class ApiService {
     return this.post('/users/register', userData);
   }
 
+  async resendVerification(email) {
+    return this.post('/users/resend-verification', { email });
+  }
+
   async logout() {
     localStorage.removeItem('token');
     localStorage.removeItem('farmerUser');
@@ -111,6 +115,19 @@ class ApiService {
 
   async updateProfile(profileData) {
     return this.put('/users/profile', profileData);
+  }
+
+  async deleteAccount() {
+    return this.delete('/users/me');
+  }
+
+  // Password reset via OTP
+  async requestPasswordOtp(email) {
+    return this.post('/users/password/forgot', { email });
+  }
+
+  async resetPasswordWithOtp({ email, otp, newPassword }) {
+    return this.post('/users/password/reset', { email, otp, newPassword });
   }
 
   // Product Methods
@@ -145,6 +162,12 @@ class ApiService {
     return this.post('/users/farmer/pay-subscription', {});
   }
 
+  // Farmer KYC workflow
+  async submitKyc(payload) {
+    // payload: { nicFrontUrl, nicBackUrl, bank: { accountName, accountNumber, bankName, branch, swiftCode } }
+    return this.post('/users/farmer/kyc', payload);
+  }
+
   async listPendingFarmers() {
     return this.get('/users/admin/farmers/pending');
   }
@@ -155,6 +178,28 @@ class ApiService {
 
   async declineFarmer(id, reason='') {
     return this.post(`/users/admin/farmers/${id}/decline`, { reason });
+  }
+
+  async approveKyc(farmerId) {
+    return this.post(`/users/admin/farmers/${farmerId}/kyc/approve`, {});
+  }
+
+  async declineKyc(farmerId, reason='') {
+    return this.post(`/users/admin/farmers/${farmerId}/kyc/decline`, { reason });
+  }
+
+  async listPendingKycs() {
+    return this.get('/users/admin/farmers/pending-kyc');
+  }
+
+  // Admin dashboard stats
+  async getAdminDashboardStats() {
+    return this.get('/users/admin/dashboard-stats');
+  }
+
+  // Utility system health (requires auth)
+  async getSystemHealth() {
+    return this.get('/utility/health');
   }
 
   // Cart Methods

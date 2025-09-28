@@ -7,7 +7,10 @@ const AdminDashboard = () => {
   const [adminUser, setAdminUser] = useState(null);
   const [pendingFarmers, setPendingFarmers] = useState([]);
   const [loadingFarmers, setLoadingFarmers] = useState(false);
+  const [pendingKycsCount, setPendingKycsCount] = useState(0);
   const [error, setError] = useState('');
+  const [stats, setStats] = useState(null);
+  const [health, setHealth] = useState(null);
 
   useEffect(() => {
     // Check if admin is logged in
@@ -29,8 +32,39 @@ const AdminDashboard = () => {
         setLoadingFarmers(false);
       }
     };
+    // Load pending KYC count only
+    const loadPendingKycs = async () => {
+      try {
+        const data = await api.listPendingKycs();
+        setPendingKycsCount(Array.isArray(data) ? data.length : 0);
+      } catch (e) {
+        console.warn('Failed loading pending KYC:', e.message);
+        setPendingKycsCount(0);
+      }
+    };
+    const loadStats = async () => {
+      try {
+        const s = await api.getAdminDashboardStats();
+        setStats(s);
+      } catch (e) {
+        console.warn('Failed loading stats:', e.message);
+      }
+    };
+
+    const loadHealth = async () => {
+      try {
+        const h = await api.getSystemHealth();
+        setHealth(h?.systemHealth || null);
+      } catch (e) {
+        console.warn('Failed loading system health:', e.message);
+      }
+    };
+
     if (storedAdmin) {
       loadPending();
+      loadPendingKycs();
+      loadStats();
+      loadHealth();
     }
   }, [navigate]);
 
@@ -53,21 +87,21 @@ const AdminDashboard = () => {
     }
   };
 
+  // No inline KYC actions on dashboard per UX request
+
   const handleLogout = () => {
     localStorage.removeItem('adminUser');
     navigate('/admin/login');
   };
 
-  // Mock admin statistics
-  const stats = {
-    totalUsers: 1250,
-    totalOrders: 3480,
-    totalProducts: 156,
-    totalRevenue: 45670.25,
-    newUsersToday: 15,
-    ordersToday: 45,
-    productsOutOfStock: 8,
-    pendingApprovals: pendingFarmers.length
+  const totals = {
+    users: stats?.users?.total ?? 0,
+    newUsersToday: stats?.users?.newToday ?? 0,
+    orders: stats?.orders?.total ?? 0,
+    ordersToday: stats?.orders?.today ?? 0,
+    products: stats?.products?.total ?? 0,
+    outOfStock: stats?.products?.outOfStock ?? 0,
+    revenue: stats?.revenue?.total ?? 0,
   };
 
   if (!adminUser) {
@@ -119,12 +153,12 @@ const AdminDashboard = () => {
               <div className="ml-5 w-0 flex-1">
                 <dl>
                   <dt className="text-sm font-medium text-gray-500 truncate">Total Users</dt>
-                  <dd className="text-lg font-medium text-gray-900">{stats.totalUsers.toLocaleString()}</dd>
+                  <dd className="text-lg font-medium text-gray-900">{totals.users.toLocaleString()}</dd>
                 </dl>
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-sm text-green-600">+{stats.newUsersToday} today</div>
+              <div className="text-sm text-green-600">+{totals.newUsersToday} today</div>
             </div>
           </div>
 
@@ -140,12 +174,12 @@ const AdminDashboard = () => {
               <div className="ml-5 w-0 flex-1">
                 <dl>
                   <dt className="text-sm font-medium text-gray-500 truncate">Total Orders</dt>
-                  <dd className="text-lg font-medium text-gray-900">{stats.totalOrders.toLocaleString()}</dd>
+                  <dd className="text-lg font-medium text-gray-900">{totals.orders.toLocaleString()}</dd>
                 </dl>
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-sm text-green-600">+{stats.ordersToday} today</div>
+              <div className="text-sm text-green-600">+{totals.ordersToday} today</div>
             </div>
           </div>
 
@@ -161,12 +195,12 @@ const AdminDashboard = () => {
               <div className="ml-5 w-0 flex-1">
                 <dl>
                   <dt className="text-sm font-medium text-gray-500 truncate">Total Products</dt>
-                  <dd className="text-lg font-medium text-gray-900">{stats.totalProducts}</dd>
+                  <dd className="text-lg font-medium text-gray-900">{totals.products}</dd>
                 </dl>
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-sm text-red-600">{stats.productsOutOfStock} out of stock</div>
+              <div className="text-sm text-red-600">{totals.outOfStock} out of stock</div>
             </div>
           </div>
 
@@ -182,7 +216,7 @@ const AdminDashboard = () => {
               <div className="ml-5 w-0 flex-1">
                 <dl>
                   <dt className="text-sm font-medium text-gray-500 truncate">Total Revenue</dt>
-                  <dd className="text-lg font-medium text-gray-900">${stats.totalRevenue.toLocaleString()}</dd>
+                  <dd className="text-lg font-medium text-gray-900">${totals.revenue.toLocaleString()}</dd>
                 </dl>
               </div>
             </div>
@@ -276,6 +310,19 @@ const AdminDashboard = () => {
               </div>
             </div>
           </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
+            <Link to="/admin/kyc-requests" className="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+              <div className="w-10 h-10 rounded-lg flex items-center justify-center mr-3" style={{backgroundColor: '#51ac37'}}>
+                <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M10 2a1 1 0 01.894.553l1.618 3.236 3.572.519a1 1 0 01.554 1.706l-2.585 2.52.61 3.558a1 1 0 01-1.451 1.054L10 13.347l-3.212 1.688a1 1 0 01-1.451-1.054l.61-3.559L3.362 8.014a1 1 0 01.554-1.706l3.572-.519L9.106 2.553A1 1 0 0110 2z" clipRule="evenodd" />
+                </svg>
+              </div>
+              <div>
+                <div className="font-medium text-gray-800">Pending KYC</div>
+                <div className="text-sm text-gray-600">{pendingKycsCount} awaiting review</div>
+              </div>
+            </Link>
+          </div>
         </div>
 
         {/* Recent Activity */}
@@ -321,30 +368,30 @@ const AdminDashboard = () => {
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <span className="text-gray-600">Server Status</span>
-                  <span className="flex items-center text-green-600">
-                    <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
-                    Online
+                  <span className={`flex items-center ${health ? 'text-green-600' : 'text-gray-500'}`}>
+                    <span className={`w-2 h-2 rounded-full mr-2 ${health ? 'bg-green-500' : 'bg-gray-400'}`}></span>
+                    {health ? 'Online' : 'Unknown'}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Database</span>
-                  <span className="flex items-center text-green-600">
-                    <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
-                    Connected
+                  <span className="text-gray-600">Products</span>
+                  <span className="flex items-center text-gray-700">
+                    <span className="w-2 h-2 bg-blue-500 rounded-full mr-2"></span>
+                    {totals.products} total, {totals.outOfStock} out of stock
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Payment Gateway</span>
-                  <span className="flex items-center text-green-600">
-                    <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
-                    Active
+                  <span className="text-gray-600">Orders</span>
+                  <span className="flex items-center text-gray-700">
+                    <span className="w-2 h-2 bg-blue-500 rounded-full mr-2"></span>
+                    {totals.orders} total, {totals.ordersToday} today
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Email Service</span>
-                  <span className="flex items-center text-green-600">
-                    <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
-                    Running
+                  <span className="text-gray-600">Revenue</span>
+                  <span className="flex items-center text-gray-700">
+                    <span className="w-2 h-2 bg-blue-500 rounded-full mr-2"></span>
+                    ${totals.revenue.toLocaleString()}
                   </span>
                 </div>
               </div>

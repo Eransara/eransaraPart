@@ -63,7 +63,8 @@ const FarmerLogin = () => {
         
         // Check if the user is actually a farmer based on their type
         if (response.user.type === 'farmer') {
-          localStorage.setItem('farmerUser', JSON.stringify(response.user));
+          const u = { ...response.user, type: response.user.type || 'farmer' };
+          localStorage.setItem('farmerUser', JSON.stringify(u));
           // Clear any existing customer user data
           localStorage.removeItem('customerUser');
           // Trigger header update
@@ -103,15 +104,6 @@ const FarmerLogin = () => {
                 <p className="text-red-600 text-sm">{errors.submit}</p>
               </div>
             )}
-
-            {/* Demo Credentials */}
-            <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-              <h4 className="font-medium text-blue-800 mb-2">Demo Credentials:</h4>
-              <p className="text-blue-700 text-sm">
-                <strong>Email:</strong> farmer@greenharvest.com<br />
-                <strong>Password:</strong> farmer123
-              </p>
-            </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">

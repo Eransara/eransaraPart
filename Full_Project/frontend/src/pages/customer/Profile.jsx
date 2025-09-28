@@ -1,17 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import api from '../../services/api';
 
 const Profile = () => {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('personal');
   const [formData, setFormData] = useState({
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'john.doe@example.com',
-    phone: '(555) 123-4567',
-    address: '123 Main Street',
-    city: 'Anytown',
-    state: 'ST',
-    zipCode: '12345',
-    dateOfBirth: '1990-01-01',
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    address: '',
+    city: '',
+    state: '',
+    zipCode: '',
+    dateOfBirth: '',
     notifications: {
       email: true,
       sms: false,
@@ -19,6 +22,41 @@ const Profile = () => {
       promotions: true
     }
   });
+  // Keep a separate display name for greeting so it updates only after save
+  const [displayFirstName, setDisplayFirstName] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        const res = await api.getCurrentUser();
+        const u = res?.user || res; // handle both shapes
+        if (!u || !u.email) throw new Error('Not logged in');
+        const stored = (() => { try { return JSON.parse(localStorage.getItem('customerUser')); } catch { return null; } })();
+        setFormData(prev => ({
+          ...prev,
+          firstName: u.firstName ?? stored?.firstName ?? '',
+          lastName: u.lastName ?? stored?.lastName ?? '',
+          email: u.email ?? stored?.email ?? '',
+          phone: u.phone ?? stored?.phone ?? '',
+          address: u.address ?? stored?.address ?? '',
+          city: u.city ?? stored?.city ?? '',
+          state: u.state ?? stored?.state ?? '',
+          zipCode: u.zipCode ?? stored?.zipCode ?? '',
+          dateOfBirth: (u.dateOfBirth || stored?.dateOfBirth) ? new Date(u.dateOfBirth || stored?.dateOfBirth).toISOString().slice(0,10) : '',
+        }));
+        setDisplayFirstName(u.firstName || '');
+      } catch (e) {
+        setError('Please login to view your profile.');
+        navigate('/login?redirect=/profile');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [navigate]);
 
   const handleInputChange = (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
@@ -40,15 +78,64 @@ const Profile = () => {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    alert('Profile updated successfully!');
+    setError('');
+    setSuccess('');
+    try {
+      const payload = {
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        phone: formData.phone,
+        address: formData.address,
+        city: formData.city,
+        state: formData.state,
+        zipCode: formData.zipCode,
+        dateOfBirth: formData.dateOfBirth ? new Date(formData.dateOfBirth) : undefined,
+      };
+      const res = await api.updateProfile(payload);
+      setSuccess('Profile updated successfully');
+      // keep local storage in sync for header greeting if needed
+      const user = res?.user;
+      if (user) {
+        localStorage.setItem('customerUser', JSON.stringify(user));
+        setDisplayFirstName(user.firstName || '');
+        window.dispatchEvent(new Event('user:updated'));
+      }
+    } catch (e) {
+      setError(e.message || 'Failed to update profile');
+    }
+  };
+
+  const onDelete = async () => {
+    if (!window.confirm('Are you sure you want to delete your account? This action cannot be undone.')) return;
+    try {
+      await api.deleteAccount();
+      localStorage.removeItem('customerUser');
+      localStorage.removeItem('token');
+      window.dispatchEvent(new Event('user:updated'));
+      navigate('/');
+    } catch (e) {
+      setError('Failed to delete account: ' + e.message);
+    }
   };
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-4xl mx-auto px-4">
-        <h1 className="text-3xl font-bold text-gray-800 mb-8">My Profile</h1>
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-800">Hello{displayFirstName ? `, ${displayFirstName}` : ''} 👋</h1>
+            <p className="text-gray-600">Manage your account and preferences</p>
+          </div>
+          <div className="space-x-2">
+            <Link to="/products" className="px-4 py-2 rounded-lg text-white" style={{background:'#51ac37'}}>Go to Market</Link>
+            <Link to="/orders" className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700">My Orders</Link>
+          </div>
+        </div>
+
+        {error && <div className="mb-4 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg">{error}</div>}
+        {success && <div className="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">{success}</div>}
 
         {/* Tab Navigation */}
         <div className="bg-white rounded-lg shadow-md overflow-hidden">
@@ -302,6 +389,10 @@ const Profile = () => {
                       <p className="text-sm text-gray-600 mb-4">Update your password to keep your account secure</p>
                       <button
                         type="button"
+                        onClick={() => {
+                          const emailParam = encodeURIComponent(formData.email || '');
+                          window.location.href = `/reset-password?email=${emailParam}`;
+                        }}
                         className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                       >
                         Change Password
@@ -334,10 +425,7 @@ const Profile = () => {
                     <div className="border border-red-200 rounded-lg p-4 bg-red-50">
                       <h3 className="text-lg font-medium text-red-800 mb-2">Delete Account</h3>
                       <p className="text-sm text-red-600 mb-4">Permanently delete your account and all associated data</p>
-                      <button
-                        type="button"
-                        className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                      >
+                      <button type="button" onClick={onDelete} className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
                         Delete Account
                       </button>
                     </div>

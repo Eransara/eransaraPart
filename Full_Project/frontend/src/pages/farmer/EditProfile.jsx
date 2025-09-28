@@ -33,19 +33,19 @@ const EditProfile = () => {
       setIsLoading(true);
       // Get current user data from API
       const response = await api.getCurrentUser();
-      
-      if (response && response.name) {
+      const u = response?.user || response;
+      if (u && (u.name || u.firstName)) {
         setFormData({
-          name: response.name || '',
-          email: response.email || '',
-          phone: response.phone || '',
-          farmName: response.farmName || '',
-          farmLocation: response.farmLocation || '',
-          farmSize: response.farmSize || '',
-          experience: response.experience || '',
-          specializations: response.specializations || [],
-          bio: response.bio || '',
-          profileImage: response.profilePicture || ''
+          name: u.name || '',
+          email: u.email || '',
+          phone: u.phone || '',
+          farmName: u.farmName || '',
+          farmLocation: u.farmLocation || '',
+          farmSize: u.farmSize || '',
+          experience: u.experience || '',
+          specializations: u.specializations || [],
+          bio: u.bio || '',
+          profileImage: u.profilePicture || ''
         });
       } else {
         // Fallback to localStorage if API fails
@@ -151,10 +151,11 @@ const EditProfile = () => {
 
       // Update farmer profile via API
       const response = await api.updateProfile(profileData);
-      
-      // Update localStorage with new data
-      if (response.user) {
-        localStorage.setItem('farmerUser', JSON.stringify(response.user));
+      const user = response?.user;
+      if (user) {
+        const u = { ...user, type: user.type || 'farmer' };
+        localStorage.setItem('farmerUser', JSON.stringify(u));
+        window.dispatchEvent(new Event('user:updated'));
       }
       
       alert('Profile updated successfully!');
@@ -185,14 +186,12 @@ const EditProfile = () => {
     }
 
     try {
-      // In a real app, this would be an API call
-      // await api.delete(`/users/farmer/${farmerUser.id}`);
-      
-      localStorage.removeItem('farmerUser');
-      localStorage.removeItem('token');
-      
-      alert('Account deleted successfully.');
-      navigate('/');
+  await api.deleteAccount();
+  localStorage.removeItem('farmerUser');
+  localStorage.removeItem('token');
+    window.dispatchEvent(new Event('user:updated'));
+  alert('Account deleted successfully.');
+  navigate('/');
     } catch (error) {
       console.error('Delete account error:', error);
       alert('Failed to delete account. Please try again.');

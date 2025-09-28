@@ -10,11 +10,19 @@ const ViewProducts = () => {
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [kycStatus, setKycStatus] = useState('');
 
   const categories = ['All', 'Fruits', 'Vegetables', 'Herbs', 'Grains', 'Dairy', 'Other'];
 
   useEffect(() => {
-    fetchProducts();
+    const boot = async () => {
+      try {
+        const me = await api.getCurrentUser();
+        setKycStatus(me?.user?.kycStatus || '');
+      } catch {}
+      fetchProducts();
+    };
+    boot();
   }, []);
 
   const fetchProducts = async () => {
@@ -176,15 +184,22 @@ const ViewProducts = () => {
               <p className="text-gray-600 mt-2">Manage your farm products and inventory</p>
             </div>
             <div className="mt-4 sm:mt-0">
-              <Link
-                to="/farmer/products/new"
+              <button
+                onClick={() => {
+                  if (kycStatus !== 'approved') {
+                    alert('KYC approval required before adding products.');
+                    navigate('/farmer/kyc');
+                    return;
+                  }
+                  navigate('/farmer/products/new');
+                }}
                 className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
               >
                 <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd"/>
                 </svg>
                 Add New Product
-              </Link>
+              </button>
             </div>
           </div>
         </div>
@@ -323,15 +338,22 @@ const ViewProducts = () => {
                 ? 'No products match your current filters.' 
                 : "You haven't added any products yet."}
             </p>
-            <Link
-              to="/farmer/products/new"
+            <button
+              onClick={() => {
+                if (kycStatus !== 'approved') {
+                  alert('KYC approval required before adding products.');
+                  navigate('/farmer/kyc');
+                  return;
+                }
+                navigate('/farmer/products/new');
+              }}
               className="inline-flex items-center px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
             >
               <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd"/>
               </svg>
               Add Your First Product
-            </Link>
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">

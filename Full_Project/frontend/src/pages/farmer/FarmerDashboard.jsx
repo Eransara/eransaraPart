@@ -1,8 +1,66 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import api from '../../services/api';
 import formatCurrency from '../../utils/currency';
 
 const FarmerDashboard = () => {
+  const navigate = useNavigate();
+  const [farmer, setFarmer] = useState(null);
+  const [kycStatus, setKycStatus] = useState('');
+  const [kycRejectionReason, setKycRejectionReason] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [bannerMsg, setBannerMsg] = useState('');
+  const [bannerType, setBannerType] = useState('info'); // info | warning | success
+  const [showKycModal, setShowKycModal] = useState(false);
+
+  useEffect(() => {
+    const boot = async () => {
+      const stored = localStorage.getItem('farmerUser');
+      if (!stored) {
+        navigate('/farmer/login');
+        return;
+      }
+      const u = JSON.parse(stored);
+      setFarmer(u);
+      try {
+        const me = await api.getCurrentUser();
+        if (me?.user) {
+          const updated = { ...me.user, type: 'farmer' };
+          localStorage.setItem('farmerUser', JSON.stringify(updated));
+          setFarmer(updated);
+          setKycStatus(me.user.kycStatus || '');
+          setKycRejectionReason(me.user.kycRejectionReason || '');
+        } else {
+          setKycStatus(u.kycStatus || '');
+          setKycRejectionReason(u.kycRejectionReason || '');
+        }
+      } catch {
+        setKycStatus(u.kycStatus || '');
+        setKycRejectionReason(u.kycRejectionReason || '');
+      } finally {
+        setLoading(false);
+      }
+    };
+    boot();
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!farmer) return;
+    const status = kycStatus || '';
+    if (status === '') {
+      setBannerType('warning');
+      setBannerMsg('Your account is not verified for payouts. Please complete KYC to enable withdrawals.');
+    } else if (status === 'rejected') {
+      setBannerType('warning');
+      setBannerMsg(`Your KYC was rejected.${kycRejectionReason ? ' Reason: ' + kycRejectionReason : ''} Please review and resubmit your documents.`);
+    } else if (status === 'pending') {
+      setBannerType('info');
+      setBannerMsg('KYC submitted. We are reviewing your documents. This usually takes 1-2 business days.');
+    } else if (status === 'approved') {
+      setBannerType('success');
+      setBannerMsg('KYC approved. You can now receive payouts.');
+    }
+  }, [farmer, kycStatus, kycRejectionReason]);
   // Mock data
   const stats = {
     totalProducts: 12,
@@ -65,13 +123,30 @@ const FarmerDashboard = () => {
           <p className="text-gray-600 mt-2">Welcome back! Here's an overview of your farm business.</p>
         </div>
 
-        {/* Welcome Message */}
-        <div className="mb-6">
-          <div className="bg-green-50 border border-green-200 text-green-800 p-4 rounded-lg">
-            <div className="font-semibold">Welcome to Your Farmer Dashboard!</div>
-            <div className="text-sm">You can now add products and manage your farm business.</div>
+        {/* KYC Banner */}
+        {!loading && (
+          <div className="mb-6">
+            <div className={`${bannerType === 'success' ? 'bg-green-50 border-green-200 text-green-800' : bannerType === 'warning' ? 'bg-yellow-50 border-yellow-200 text-yellow-800' : 'bg-blue-50 border-blue-200 text-blue-800'} border p-4 rounded-lg flex items-center justify-between`}>
+              <div>
+                <div className="font-semibold">KYC Status: {kycStatus || 'not submitted'}</div>
+                <div className="text-sm">{bannerMsg}</div>
+              </div>
+              <div className="ml-4 flex-shrink-0">
+                {(kycStatus === '' || kycStatus === 'rejected') && (
+                  <Link to="/farmer/kyc" className="px-3 py-2 rounded text-white" style={{ backgroundColor: '#51ac37' }}>
+                    {kycStatus === '' ? 'Verify Now' : 'Resubmit KYC'}
+                  </Link>
+                )}
+                {kycStatus === 'pending' && (
+                  <button disabled className="px-3 py-2 rounded bg-gray-200 text-gray-700 cursor-not-allowed">Pending Review</button>
+                )}
+                {kycStatus === 'approved' && (
+                  <span className="px-3 py-2 rounded bg-green-600 text-white">Verified</span>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
@@ -188,15 +263,22 @@ const FarmerDashboard = () => {
         <div className="bg-white rounded-lg shadow-md p-6 mb-8">
           <h2 className="text-xl font-semibold text-gray-800 mb-4">Quick Actions</h2>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <Link
-              to="/farmer/products/new"
+            <button
+              onClick={(e) => {
+                if (kycStatus !== 'approved') {
+                  e.preventDefault();
+                  setShowKycModal(true);
+                } else {
+                  navigate('/farmer/products/new');
+                }
+              }}
               className="flex items-center justify-center px-4 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
             >
               <svg className="w-5 h-5 mr-2 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd"/>
               </svg>
               Add Product
-            </Link>
+            </button>
             
             <Link
               to="/farmer/orders"
@@ -338,6 +420,41 @@ const FarmerDashboard = () => {
           </div>
         </div>
       </div>
+
+      {/* KYC Requirement Modal */}
+      {showKycModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+            <h3 className="text-lg font-semibold text-gray-800 mb-2">KYC Approval Required</h3>
+            <p className="text-gray-600 mb-4">
+              You cannot list products until your KYC is approved.
+              {kycStatus === 'rejected' && (
+                <>
+                  <br />
+                  <span className="text-red-700">{kycRejectionReason ? `Rejection reason: ${kycRejectionReason}` : 'Your previous submission was rejected.'}</span>
+                </>
+              )}
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowKycModal(false)}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+              >
+                Close
+              </button>
+              {(kycStatus === '' || kycStatus === 'rejected') && (
+                <button
+                  onClick={() => navigate('/farmer/kyc')}
+                  className="px-4 py-2 rounded-lg text-white"
+                  style={{ backgroundColor: '#51ac37' }}
+                >
+                  {kycStatus === '' ? 'Start KYC' : 'Resubmit KYC'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
